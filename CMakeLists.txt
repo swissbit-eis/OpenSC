@@ -28,6 +28,14 @@ endif()
 
 find_package(OpenSSL REQUIRED)
 
+if(WIN32)
+    option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+endif()
+if(MINGW AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+    # Keep the DLL names used by the Windows installation.
+    set(CMAKE_SHARED_LIBRARY_PREFIX "")
+endif()
+
 option(USE_ADDRESS_SANITIZER "Use fast memory error detector." OFF)
 if (USE_ADDRESS_SANITIZER)
     # Enable AddressSanitizer, a fast memory error detector. Memory access instructions are instrumented to detect out-of-bounds and use-after-free bugs.
@@ -257,7 +265,7 @@ target_link_libraries(opensc PRIVATE pkcs15init scconf common notify strings lib
 target_compile_definitions(opensc PRIVATE HAVE_WINSCARD_H PUBLIC HAVE_CONFIG_H)
 
 if(WIN32)
-    target_link_libraries(opensc PUBLIC Winscard ws2_32 shlwapi Comctl32)
+    target_link_libraries(opensc PUBLIC winscard ws2_32 shlwapi comctl32)
     target_compile_definitions(opensc PRIVATE DEFAULT_PCSC_PROVIDER="winscard.dll")
 else()
     find_package(PCSC REQUIRED)
@@ -272,6 +280,9 @@ if(MSVC)
         "/MANIFEST:EMBED"
         "/MANIFESTINPUT:${CMAKE_SOURCE_DIR}/src/libopensc/opensc.dll.manifest"
     )
+elseif(MINGW)
+    set_property(SOURCE win32/versioninfo.rc APPEND PROPERTY OBJECT_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/libopensc/opensc.dll.manifest")
 endif()
 
 file(READ "${CMAKE_SOURCE_DIR}/src/libopensc/libopensc.exports" LIBOPENSC_EXPORTS)
@@ -293,7 +304,11 @@ target_link_libraries(opensc_a PRIVATE pkcs15init scconf common notify strings l
 target_compile_definitions(opensc_a PRIVATE HAVE_WINSCARD_H PUBLIC HAVE_CONFIG_H)
 
 if(WIN32)
-    target_link_libraries(opensc_a PUBLIC Winscard ws2_32 shlwapi Comctl32)
+    target_link_libraries(opensc_a PUBLIC winscard ws2_32 shlwapi comctl32)
+    if(MINGW AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        target_compile_definitions(opensc PRIVATE HAVE_IO_H=1 HAVE_STDINT_H=1)
+        target_compile_definitions(opensc_a PRIVATE HAVE_IO_H=1 HAVE_STDINT_H=1)
+    endif()
     target_compile_definitions(opensc_a PRIVATE DEFAULT_PCSC_PROVIDER="winscard.dll")
 else()
     find_package(PCSC REQUIRED)
@@ -327,7 +342,7 @@ set_target_properties(opensc-pkcs11 PROPERTIES
 target_link_libraries(opensc-pkcs11 PRIVATE opensc_a pkcs15init common scconf notify strings libsmiso libsmeac PUBLIC OpenSSL::Crypto)
 target_compile_definitions(opensc-pkcs11 PUBLIC PKCS11_THREAD_LOCKING)
 if(WIN32)
-    target_link_libraries(opensc-pkcs11 PUBLIC shlwapi Comctl32)
+    target_link_libraries(opensc-pkcs11 PUBLIC shlwapi comctl32)
 endif()
 
 if(MSVC)
@@ -380,7 +395,7 @@ add_library(smm-local SHARED
 set_target_properties(smm-local PROPERTIES LINKER_LANGUAGE C)
 target_link_libraries(smm-local PRIVATE libsm opensc_a pkcs15init common scconf notify strings libsmiso libsmeac)
 if(WIN32)
-    target_link_libraries(smm-local PUBLIC shlwapi Comctl32)
+    target_link_libraries(smm-local PUBLIC shlwapi comctl32)
 endif()
 
 if(MSVC)
@@ -431,7 +446,7 @@ add_executable(opensc-tool
 set_target_properties(opensc-tool PROPERTIES LINKER_LANGUAGE C)
 target_link_libraries(opensc-tool PRIVATE opensc_a scconf common notify strings)
 if(WIN32)
-    target_link_libraries(opensc-tool PUBLIC shlwapi Comctl32)
+    target_link_libraries(opensc-tool PUBLIC shlwapi comctl32)
 endif()
 
 if(MSVC)
@@ -449,7 +464,7 @@ add_executable(opensc-notify
 set_target_properties(opensc-notify PROPERTIES LINKER_LANGUAGE C)
 target_link_libraries(opensc-notify PRIVATE opensc_a scconf common notify strings)
 if(WIN32)
-    target_link_libraries(opensc-notify PUBLIC shlwapi Comctl32)
+    target_link_libraries(opensc-notify PUBLIC shlwapi comctl32)
 endif()
 
 if(MSVC)
@@ -466,13 +481,21 @@ if(WIN32)
         src/minidriver/versioninfo-minidriver.rc
     )
     set_target_properties(opensc-minidriver PROPERTIES LINKER_LANGUAGE C)
-    target_include_directories(opensc-minidriver PRIVATE "C:/Program Files (x86)/Windows Kits/10/Cryptographic Provider Development Kit/Include")
+
+    if(MINGW AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        # Use local copies of headers that the Windows development kits provide on Windows.
+        target_include_directories(opensc-minidriver PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/win32/mingw")
+        # Select the Windows 7 API level in the MinGW headers, as in the Autotools build.
+        target_compile_definitions(opensc-minidriver PRIVATE NTDDI_VERSION=0x06010000)
+    else()
+        target_include_directories(opensc-minidriver PRIVATE "C:/Program Files (x86)/Windows Kits/10/Cryptographic Provider Development Kit/Include")
+    endif()
 
     # Link libraries matching Makefile.mak
     target_link_libraries(opensc-minidriver PRIVATE
         opensc_a pkcs15init scconf common notify strings libsmiso libsmeac
-        PUBLIC ws2_32 gdi32 Comctl32 advapi32 Crypt32 User32
-        bcrypt DelayImp Rpcrt4 Shell32 Winmm shlwapi
+        PUBLIC ws2_32 gdi32 comctl32 advapi32 crypt32 user32
+        bcrypt delayimp rpcrt4 shell32 winmm shlwapi
     )
 
     if(MSVC)
@@ -481,6 +504,9 @@ if(WIN32)
             "/MANIFEST:EMBED"
             "/MANIFESTINPUT:${CMAKE_SOURCE_DIR}/src/minidriver/opensc-minidriver.dll.manifest"
         )
+    elseif(MINGW)
+        set_property(SOURCE src/minidriver/versioninfo-minidriver.rc APPEND PROPERTY OBJECT_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/minidriver/opensc-minidriver.dll.manifest")
     endif()
 
     # Create .def file with exports
@@ -493,7 +519,9 @@ if(WIN32)
             LIBRARY DESTINATION lib
             ARCHIVE DESTINATION lib
     )
+endif()
 
+if(WIN32 AND CMAKE_HOST_WIN32)
     # Install WcaUtil package before building customactions
     add_custom_command(
         OUTPUT "${CMAKE_BINARY_DIR}/wcautil.stamp"

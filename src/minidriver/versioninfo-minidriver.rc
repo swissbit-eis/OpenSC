@@ -11,6 +11,7 @@
 IDI_SMARTCARD          ICON                    "..\\..\\win32\\DDORes.dll_14_2302.ico"
 #else
 IDI_SMARTCARD          ICON                    "../../win32/DDORes.dll_14_2302.ico"
+ISOLATIONAWARE_MANIFEST_RESOURCE_ID RT_MANIFEST "opensc-minidriver.dll.manifest"
 #endif
 
 VS_VERSION_INFO VERSIONINFO
