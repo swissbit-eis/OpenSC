@@ -571,6 +571,12 @@ if(WIN32 AND CMAKE_HOST_WIN32)
     file(WRITE "${CMAKE_BINARY_DIR}/customactions.def" "LIBRARY customactions\nEXPORTS\n${CUSTOMACTIONS_EXPORTS}")
     target_sources(customactions PRIVATE "${CMAKE_BINARY_DIR}/customactions.def")
 
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set(DEFAULT_INSTALL_DIR "C:\\Program Files (x86)\\Swissbit AG\\OpenSC\\")
+    else()
+        set(DEFAULT_INSTALL_DIR "C:\\Program Files\\Swissbit AG\\OpenSC\\")
+    endif()
+    set(DYN_LIB_EXT "${CMAKE_SHARED_LIBRARY_SUFFIX}")
     configure_file(
         "${CMAKE_SOURCE_DIR}/etc/opensc.conf.in"
         "${CMAKE_BINARY_DIR}/opensc.conf"

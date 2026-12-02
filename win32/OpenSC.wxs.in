@@ -203,6 +203,9 @@
           <ComponentRef Id="zlib1.dll" />
         <?endif?>
         <ComponentRef Id="opensc.conf" />
+        <?ifdef OpenSSL ?>
+          <ComponentGroupRef Id="profiles" />
+        <?endif?>
         <ComponentRef Id="ManagementKey"/>
         <ComponentRef Id="AddPIVAuthKey"/>
         <?ifdef OpenPACE ?>
