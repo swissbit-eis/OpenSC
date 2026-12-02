@@ -585,7 +585,7 @@ static struct piv_aid piv_aids[] = {
 #define CI_RSA_4096			    0x00080000U /* Card supports rsa 4096 */
 #define CI_25519			    0x00100000U /* Card supports ED25519 and X25519 */
 #define CI_EC521			    0x00200000U /* Card supports EC 521 */
-#define CI_ENFORCES_EC_HASH_EQ_KEYSIZE	    0x00400000U /* Applet requires ECDSA input length to equal EC field length */
+#define CI_ENFORCES_EC_HASH_EQ_KEYSIZE	    0x00400000U /* Applet enforces hash size == EC field size for ECDSA. Windows issue */
 
 /*
  * Flags in the piv_object:
@@ -4735,15 +4735,21 @@ piv_compute_signature(sc_card_t *card, const u8 * data, size_t datalen,
 	if (priv->alg_id == 0x11 || priv->alg_id == 0x14 || priv->alg_id == 0x32) {
 		nLen = BYTES4BITS(priv->key_size);
 
-		if ((priv->card_issues & CI_ENFORCES_EC_HASH_EQ_KEYSIZE) &&
-				card->ctx->app_name != NULL &&
+		/* One applet is known to enforce the hash size
+		 * must match the field_length in bytes. But Windows
+		 * may try ECDSA without a hash when offline
+		 * So we will pad input to hash size.
+		 */
+		if (priv->card_issues & CI_ENFORCES_EC_HASH_EQ_KEYSIZE &&
 				!strcmp(card->ctx->app_name, "cardmod") &&
-				datalen < nLen) {
+				(datalen < nLen)) {
 			ecpadlen = nLen - datalen;
+		} else {
+			ecpadlen = 0;
 		}
 
 		ecdatalen = datalen + ecpadlen;
-		ecdata = calloc(ecdatalen, sizeof(*ecdata));
+		ecdata = calloc(ecdatalen, sizeof(u8));
 		if (ecdata == NULL) {
 			r = SC_ERROR_OUT_OF_MEMORY;
 			goto err;
