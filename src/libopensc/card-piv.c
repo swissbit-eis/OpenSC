@@ -585,7 +585,7 @@ static struct piv_aid piv_aids[] = {
 #define CI_RSA_4096			    0x00080000U /* Card supports rsa 4096 */
 #define CI_25519			    0x00100000U /* Card supports ED25519 and X25519 */
 #define CI_EC521			    0x00200000U /* Card supports EC 521 */
-#define CI_ENFORCES_EC_HASH_EQ_KEYSIZE	    0x00400000U /* Applet enforces hash size == EC field size for ECDSA. Windows issue */
+#define CI_ENFORCES_ECDSA_HASH_SIZE	    0x00400000U /* Applet requires a fixed hash size for each ECDSA curve. */
 
 /*
  * Flags in the piv_object:
@@ -4735,15 +4735,16 @@ piv_compute_signature(sc_card_t *card, const u8 * data, size_t datalen,
 	if (priv->alg_id == 0x11 || priv->alg_id == 0x14 || priv->alg_id == 0x32) {
 		nLen = BYTES4BITS(priv->key_size);
 
-		/* One applet is known to enforce the hash size
-		 * must match the field_length in bytes. But Windows
-		 * may try ECDSA without a hash when offline
-		 * So we will pad input to hash size.
+		/* The applet enforces a fixed hash size for each curve.
+		 * Windows may pass shorter input during offline sign-in,
+		 * so pad the input to the expected hash size.
 		 */
-		if (priv->card_issues & CI_ENFORCES_EC_HASH_EQ_KEYSIZE &&
+		const size_t hash_len = priv->alg_id == 0x11 ? 32 :
+					priv->alg_id == 0x14 ? 48 : 64;
+		if (priv->card_issues & CI_ENFORCES_ECDSA_HASH_SIZE &&
 				!strcmp(card->ctx->app_name, "cardmod") &&
-				(datalen < nLen)) {
-			ecpadlen = nLen - datalen;
+				(datalen < hash_len)) {
+			ecpadlen = hash_len - datalen;
 		} else {
 			ecpadlen = 0;
 		}
@@ -5847,7 +5848,7 @@ static int piv_match_card_continued(sc_card_t *card)
 			break;
 
 		case SC_CARD_TYPE_PIV_II_SWISSBIT2:
-			priv->card_issues |= CI_ENFORCES_EC_HASH_EQ_KEYSIZE;
+			priv->card_issues |= CI_ENFORCES_ECDSA_HASH_SIZE;
 			if (priv->swissbit_version >= 0x00010200)
 				priv->card_issues |= CI_RSA_4096 | CI_EC521;
 			break;
