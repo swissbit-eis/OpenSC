@@ -602,7 +602,7 @@ if(WIN32 AND CMAKE_HOST_WIN32)
 
     add_custom_target(msi-installer
         COMMAND ${WIX_COMMAND}
-        DEPENDS customactions opensc-minidriver opensc-pkcs11 opensc smm-local pkcs11-spy opensc-tool opensc-notify
+        DEPENDS customactions opensc-minidriver opensc opensc-notify
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/win32"
         COMMENT "Building MSI installer package using WiX Toolset (${NUGET_ARCH})"
         VERBATIM
