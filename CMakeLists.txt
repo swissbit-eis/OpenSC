@@ -289,7 +289,7 @@ file(READ "${CMAKE_SOURCE_DIR}/src/libopensc/libopensc.exports" LIBOPENSC_EXPORT
 # Remove undefined symbols in ONLY_PIV build
 string(REPLACE "npa_reset_retry_counter\n" "" LIBOPENSC_EXPORTS "${LIBOPENSC_EXPORTS}")
 string(REGEX REPLACE "sc_pkcs15init_get_.*_ops\n" "" LIBOPENSC_EXPORTS "${LIBOPENSC_EXPORTS}")
-file(WRITE "${CMAKE_BINARY_DIR}/libopensc.def" "LIBRARY libopensc\nEXPORTS\n${LIBOPENSC_EXPORTS}")
+file(WRITE "${CMAKE_BINARY_DIR}/libopensc.def" "LIBRARY opensc.dll\nEXPORTS\n${LIBOPENSC_EXPORTS}")
 target_sources(opensc PRIVATE "${CMAKE_BINARY_DIR}/libopensc.def")
 
 install(TARGETS opensc
@@ -571,6 +571,12 @@ if(WIN32 AND CMAKE_HOST_WIN32)
     file(WRITE "${CMAKE_BINARY_DIR}/customactions.def" "LIBRARY customactions\nEXPORTS\n${CUSTOMACTIONS_EXPORTS}")
     target_sources(customactions PRIVATE "${CMAKE_BINARY_DIR}/customactions.def")
 
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        set(DEFAULT_INSTALL_DIR "C:\\Program Files (x86)\\Swissbit AG\\OpenSC\\")
+    else()
+        set(DEFAULT_INSTALL_DIR "C:\\Program Files\\Swissbit AG\\OpenSC\\")
+    endif()
+    set(DYN_LIB_EXT "${CMAKE_SHARED_LIBRARY_SUFFIX}")
     configure_file(
         "${CMAKE_SOURCE_DIR}/etc/opensc.conf.in"
         "${CMAKE_BINARY_DIR}/opensc.conf"
@@ -602,7 +608,7 @@ if(WIN32 AND CMAKE_HOST_WIN32)
 
     add_custom_target(msi-installer
         COMMAND ${WIX_COMMAND}
-        DEPENDS customactions opensc-minidriver opensc-pkcs11 opensc smm-local pkcs11-spy opensc-tool opensc-notify
+        DEPENDS customactions opensc-minidriver opensc opensc-notify
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/win32"
         COMMENT "Building MSI installer package using WiX Toolset (${NUGET_ARCH})"
         VERBATIM

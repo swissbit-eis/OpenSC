@@ -89,7 +89,6 @@
             <RegistryKey Root="HKLM" Key="Software\[Manufacturer]\OpenSC$(var.SUFFIX)">
               <RegistryValue Type="string" Name="ConfigFile" Value="[INSTALLDIR]opensc.conf" />
               <RegistryValue Type="string" Name="ProfileDir" Value="[INSTALLDIR]profiles" />
-              <RegistryValue Type="string" Name="SmDir" Value="[INSTALLDIR]tools" />
               <RegistryValue Type="integer" Name="MiniDriverDebug" Value="0" />
             </RegistryKey>
           </Component>
@@ -126,16 +125,15 @@
               <?endif ?>
               <File Id="ishield_piv_module.dll" Source="$(var.SOURCE_DIR)\etc\$(sys.BUILDARCH)\ishield_piv_module.dll"/>
             <?endif ?>
-            <!-- The ishield_piv_module.dll depends on opensc.dll which is usually installed into the tools directory.
-                 The tools directory is added to the PATH environment. However, installing the tools is optional.
-                 Therefore the DLL is put next to the minidriver DLLs. That way it is found when the minidriver is loaded
-                 and does not pollute the PATH.
-            -->
+            <!-- Install opensc.dll alongside the iShield PIV module, which depends on it. -->
             <?ifdef CMAKE_BUILD ?>
               <File Id="opensc.dll_for_ishield_piv_module" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc.dll" />
             <?else ?>
               <File Id="opensc.dll_for_ishield_piv_module" Source="$(var.SOURCE_DIR)\src\libopensc\opensc.dll" />
             <?endif ?>
+            <?ifdef zlib ?>
+              <File Id="zlib1.dll" Source="$(var.zlib)\zlib1.dll" />
+            <?endif?>
             <!-- U -->
             <!-- install an alias for the Base smart card CSP. Using a different CSP in minidriver installation deactivate the plug and play feature
                 but not all other components like the pin change screen available after ctrl+alt+del.
@@ -168,37 +166,19 @@
             </Component>
           </Directory>
 
-          <Directory Id="INSTALLDIR_PKCS11" Name="pkcs11">
+          <Directory Id="INSTALLDIR_TOOLS" Name="tools">
             <?ifdef CMAKE_BUILD ?>
-              <File Id="opensc_pkcs11.dll" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc-pkcs11.dll" />
-              <File Id="onepin_opensc_pkcs11.dll" Name="onepin-opensc-pkcs11.dll" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc-pkcs11.dll" />
+              <File Id="opensc_notify.exe" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc-notify.exe" />
             <?else ?>
-              <File Id="opensc_pkcs11.dll" Source="$(var.SOURCE_DIR)\src\pkcs11\opensc-pkcs11.dll" />
-              <File Id="onepin_opensc_pkcs11.dll" Name="onepin-opensc-pkcs11.dll" Source="$(var.SOURCE_DIR)\src\pkcs11\opensc-pkcs11.dll" />
+              <File Id="opensc_notify.exe" Source="$(var.SOURCE_DIR)\src\tools\opensc-notify.exe" />
             <?endif ?>
           </Directory>
 
-          <Directory Id="INSTALLDIR_TOOLS" Name="tools" />
-
           <Component Id="Autostart_native_tools" Condition="BUILD_ARCH = NATIVE_ARCH">
             <RegistryKey Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\Run">
-              <RegistryValue Type="string" Name="opensc-notify.exe" Value="[INSTALLDIR_TOOLS]opensc-notify.exe" />
+              <RegistryValue Type="string" Name="opensc-notify.exe" Value="&quot;[#opensc_notify.exe]&quot;" />
             </RegistryKey>
           </Component>
-              <Component Id="AddToolsToPath" Guid="*">
-                <RegistryValue Root="HKLM"
-                               Key="Software\[Manufacturer]\OpenSC$(var.SUFFIX)\Settings"
-                               Name="ToolsPathInstalled"
-                               Type="integer"
-                               Value="1"
-                               KeyPath="yes"/>
-                <Environment Id="AddToolsToPathEnv"
-                            Name="PATH"
-                            Value="[INSTALLDIR_TOOLS]"
-                            Action="set"
-                            Part="last"
-                            System="yes"/>
-              </Component>
           <?ifdef OpenPACE ?>
             <Directory Id="INSTALLDIR_CVC" Name="cvc">
               <File Id="DESRCACC100001" Source="$(var.SOURCE_DIR)\etc\DESRCACC100001" />
@@ -206,58 +186,8 @@
             </Directory>
           <?endif?>
         </Directory>
-        <Directory Id="PKCS11SPYINSTALLDIR" Name="PKCS11-Spy">
-          <Component Id="pkcs11_spy.dll">
-            <?ifdef CMAKE_BUILD ?>
-              <File Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\pkcs11-spy.dll" />
-            <?else ?>
-              <File Source="$(var.SOURCE_DIR)\src\pkcs11\pkcs11-spy.dll" />
-            <?endif ?>
-            <RegistryKey Root="HKLM" Key="Software\[Manufacturer]\PKCS11-Spy">
-              <RegistryValue Type="string" Name="Module" Value="[INSTALLDIR_PKCS11]opensc-pkcs11.dll" />
-              <RegistryValue Type="string" Name="Output" Value="%TEMP%\pkcs11-spy.log" />
-            </RegistryKey>
-          </Component>
-        </Directory>
       </Directory>
     </StandardDirectory>
-    <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="ProgramMenuDir" Name="Swissbit AG">
-        <Component Id="ProgramMenuDir">
-          <RemoveFolder Id="ProgramMenuDir" On="uninstall" />
-          <RegistryValue Root="HKCU" Key="Software\[Manufacturer]\[ProductName]" Name="installed" Type="integer" Value="1" KeyPath="yes" />
-        </Component>
-      </Directory>
-    </StandardDirectory>
-
-    <!-- Tools have their own folder -->
-    <ComponentGroup Id="tools" Directory="INSTALLDIR_TOOLS">
-      <?ifdef zlib ?>
-        <File Id="zlib1.dll" Source="$(var.zlib)\zlib1.dll" />
-      <?endif?>
-      <?ifdef OpenSSL ?>
-        <?ifdef CMAKE_BUILD ?>
-          <File Id="smm_local.dll" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\smm-local.dll" />
-        <?else ?>
-          <File Id="smm_local.dll" Source="$(var.SOURCE_DIR)\src\smm\smm-local.dll" />
-        <?endif ?>
-      <?endif?>
-      <?ifdef CMAKE_BUILD ?>
-        <File Id="opensc.dll" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc.dll" />
-        <File Id="opensc_notify.exe" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc-notify.exe" />
-        <File Id="opensc_tool.exe" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc-tool.exe" />
-      <?else ?>
-        <File Id="opensc.dll" Source="$(var.SOURCE_DIR)\src\libopensc\opensc.dll" />
-        <File Id="opensc_notify.exe" Source="$(var.SOURCE_DIR)\src\tools\opensc-notify.exe" />
-        <File Id="piv_tool.exe" Source="$(var.SOURCE_DIR)\src\tools\piv-tool.exe" />
-        <File Id="pkcs11_tool.exe" Source="$(var.SOURCE_DIR)\src\tools\pkcs11-tool.exe" />
-        <File Id="pkcs11_register.exe" Source="$(var.SOURCE_DIR)\src\tools\pkcs11-register.exe" />
-        <File Id="pkcs15_crypt.exe" Source="$(var.SOURCE_DIR)\src\tools\pkcs15-crypt.exe" />
-        <File Id="pkcs15_init.exe" Source="$(var.SOURCE_DIR)\src\tools\pkcs15-init.exe" />
-        <File Id="pkcs15_tool.exe" Source="$(var.SOURCE_DIR)\src\tools\pkcs15-tool.exe" />
-        <File Id="opensc_tool.exe" Source="$(var.SOURCE_DIR)\src\tools\opensc-tool.exe" />
-      <?endif ?>
-    </ComponentGroup>
 
 <?ifdef OpenSSL ?>
     <ComponentGroup Id="profiles" Directory="INSTALLDIR" Subdirectory="profiles">
@@ -266,31 +196,24 @@
     </ComponentGroup>
 <?endif?>
     <!-- Set up the features  -->
-    <Feature Id="Complete" Level="1" Title="OpenSC software suite" Display="expand">
-      <Feature Id="OpenSC_core" Level="1" Title="Core components" Description="Core Libraries and configuration files used by all other components." AllowAbsent="no">
+    <Feature Id="Complete" Level="1" Title="OpenSC for Swissbit iShield Key" Display="expand" AllowAbsent="no">
+      <Feature Id="OpenSC_core" Level="1" Title="Core components" Description="Configuration files and settings for the minidriver." AllowAbsent="no">
         <ComponentRef Id="SCardSvr" />
         <?ifdef zlib ?>
           <ComponentRef Id="zlib1.dll" />
         <?endif?>
         <ComponentRef Id="opensc.conf" />
+        <?ifdef OpenSSL ?>
+          <ComponentGroupRef Id="profiles" />
+        <?endif?>
         <ComponentRef Id="ManagementKey"/>
         <ComponentRef Id="AddPIVAuthKey"/>
-        <?ifdef OpenSSL ?>
-          <ComponentRef Id="smm_local.dll" />
-        <?endif?>
         <?ifdef OpenPACE ?>
           <ComponentRef Id="DESRCACC100001" />
           <ComponentRef Id="DESCHSMCVCA00001" />
         <?endif?>
       </Feature>
-      <Feature Id="OpenSC_pkcs11" Level="1" Title="PKCS#11 module" Description="Security module that can be used by most cross-platform software, for example Firefox, Thunderbird, OpenVPN, etc.">
-        <ComponentRef Id="opensc_pkcs11.dll" />
-        <ComponentRef Id="onepin_opensc_pkcs11.dll" />
-      </Feature>
-      <Feature Id="PKCS11_spy" Level="1" Title="PKCS#11 Spy module" Description="PKCS#11 module for debugging library invocations.">
-        <ComponentRef Id="pkcs11_spy.dll" />
-      </Feature>
-      <Feature Id="OpenSC_minidriver" Level="1" Title="Smart card minidriver" Description="Security module that can be used by native Windows applications, for example Edge, Chrome, Microsoft Office, Acrobat Reader, etc.">
+      <Feature Id="OpenSC_minidriver" Level="1" Title="Smart card minidriver" Description="Enables Windows applications to use the iShield Key as a smart card." AllowAbsent="no">
         <ComponentRef Id="opensc_minidriver.dll" />
         <ComponentRef Id="ishield_piv_module.dll" />
         <ComponentRef Id="opensc.dll_for_ishield_piv_module" />
@@ -300,19 +223,9 @@
         <ComponentRef Id="openscBaseCSP" />
         <ComponentRef Id="CertPropSvc" />
       </Feature>
-      <!-- Tools and profiles are for personalization -->
-      <Feature Id="OpenSC_tools" Level="1" Title="Command line tools" Description="OpenSC tools for debugging and smart card personalization.">
-        <ComponentGroupRef Id="tools" />
-        <?ifdef OpenSSL ?>
-          <ComponentGroupRef Id="profiles" />
-        <?endif?>
-        <ComponentRef Id="AddToolsToPath"/>
-        <Feature Id="OpenSC_autostart" Level="1" Title="Autostart entries" Description="After login, start smart card notifications.">
-          <ComponentRef Id="Autostart_native_tools" />
-        </Feature>
-      </Feature>
-      <Feature Id="OpenSC_menu" Level="1" Title="Start menu entries" Description="Add documentation links to the start menu.">
-        <ComponentRef Id="ProgramMenuDir" />
+      <Feature Id="OpenSC_notify" Level="1000" Title="Smart card notifications" Description="Shows smart card notifications in the Windows notification area.">
+        <ComponentRef Id="opensc_notify.exe" />
+        <ComponentRef Id="Autostart_native_tools" />
       </Feature>
     </Feature>
     <UI Id="Mondo">
