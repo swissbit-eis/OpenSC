@@ -115,21 +115,18 @@
 
           <Directory Id="INSTALLDIR_MINIDRIVER" Name="minidriver">
             <?ifdef SignedDLLs ?>
+              <File Id="opensc.dll_for_ishield_piv_module" Source="$(var.SOURCE_DIR)\signed_dlls\$(sys.BUILDARCH)\opensc.dll" />
               <File Id="opensc_minidriver.dll" Source="$(var.SOURCE_DIR)\signed_dlls\$(sys.BUILDARCH)\opensc-minidriver.dll" />
               <File Id="ishield_piv_module.dll" Source="$(var.SOURCE_DIR)\signed_dlls\$(sys.BUILDARCH)\ishield_piv_module.dll"/>
             <?else ?>
               <?ifdef CMAKE_BUILD ?>
                 <File Id="opensc_minidriver.dll" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc-minidriver.dll" />
+                <File Id="opensc.dll_for_ishield_piv_module" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc.dll" />
               <?else ?>
                 <File Id="opensc_minidriver.dll" Source="$(var.SOURCE_DIR)\src\minidriver\opensc-minidriver.dll" />
+                <File Id="opensc.dll_for_ishield_piv_module" Source="$(var.SOURCE_DIR)\src\libopensc\opensc.dll" />
               <?endif ?>
               <File Id="ishield_piv_module.dll" Source="$(var.SOURCE_DIR)\etc\$(sys.BUILDARCH)\ishield_piv_module.dll"/>
-            <?endif ?>
-            <!-- Install opensc.dll alongside the iShield PIV module, which depends on it. -->
-            <?ifdef CMAKE_BUILD ?>
-              <File Id="opensc.dll_for_ishield_piv_module" Source="$(var.BINARY_DIR)\$(var.BUILD_TYPE)\opensc.dll" />
-            <?else ?>
-              <File Id="opensc.dll_for_ishield_piv_module" Source="$(var.SOURCE_DIR)\src\libopensc\opensc.dll" />
             <?endif ?>
             <?ifdef zlib ?>
               <File Id="zlib1.dll" Source="$(var.zlib)\zlib1.dll" />
